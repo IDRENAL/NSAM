@@ -42,6 +42,14 @@ class Host(Base, TimestampMixin):
     )
 
     network: Mapped["Network"] = relationship(back_populates="hosts")
+    ports: Mapped[list["HostPort"]] = relationship(
+        back_populates="host",
+        cascade="all, delete-orphan",
+    )
+    scan_results: Mapped[list["ScanResult"]] = relationship(
+        back_populates="host",
+        cascade="all, delete-orphan",
+    )
 
     __table_args__ = (
         Index("ix_hosts_network_id_status", "network_id", "status"),

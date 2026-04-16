@@ -9,6 +9,7 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 RUN apt-get update && apt-get install -y --no-install-recommends \
         build-essential \
+        nmap \
     && rm -rf /var/lib/apt/lists/*
 
 RUN pip install --no-cache-dir uv

@@ -53,25 +53,60 @@ services:
       timeout: 3s
       retries: 5
 
-  # Stub for Stage 2 — Celery worker
   celery_worker:
-    image: alpine:3.20
+    build: .
     container_name: nsam_celery_worker
-    profiles: ["celery"]
-    command: ["sh", "-c", "echo 'celery worker stub — implemented in Stage 2' && sleep infinity"]
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/1
+      CELERY_RESULT_BACKEND: redis://redis:6379/2
+    cap_add:
+      - NET_ADMIN
+      - NET_RAW
     depends_on:
-      - redis
-      - db
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: celery -A app.tasks.celery_app.celery_app worker --loglevel=info
 
-  # Stub for Stage 2 — Celery beat
   celery_beat:
-    image: alpine:3.20
+    build: .
     container_name: nsam_celery_beat
-    profiles: ["celery"]
-    command: ["sh", "-c", "echo 'celery beat stub — implemented in Stage 2' && sleep infinity"]
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      DATABASE_URL: postgresql+asyncpg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+      REDIS_URL: redis://redis:6379/0
+      CELERY_BROKER_URL: redis://redis:6379/1
+      CELERY_RESULT_BACKEND: redis://redis:6379/2
     depends_on:
-      - redis
-      - db
+      db:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    command: celery -A app.tasks.celery_app.celery_app beat --loglevel=info
+
+  flower:
+    build: .
+    container_name: nsam_flower
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      CELERY_BROKER_URL: redis://redis:6379/1
+      CELERY_RESULT_BACKEND: redis://redis:6379/2
+    ports:
+      - "${FLOWER_PORT:-5555}:5555"
+    depends_on:
+      redis:
+        condition: service_healthy
+    command: celery -A app.tasks.celery_app.celery_app flower --address=0.0.0.0 --port=5555
 
 volumes:
   postgres_data:

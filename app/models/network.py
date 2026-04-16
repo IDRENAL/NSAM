@@ -30,3 +30,7 @@ class Network(Base, TimestampMixin):
         back_populates="network",
         cascade="all, delete-orphan",
     )
+    scan_jobs: Mapped[list["ScanJob"]] = relationship(
+        back_populates="network",
+        cascade="all, delete-orphan",
+    )
