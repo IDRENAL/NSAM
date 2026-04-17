@@ -34,3 +34,7 @@ class Network(Base, TimestampMixin):
         back_populates="network",
         cascade="all, delete-orphan",
     )
+    change_events: Mapped[list["ChangeEvent"]] = relationship(
+        back_populates="network",
+        cascade="all, delete-orphan",
+    )

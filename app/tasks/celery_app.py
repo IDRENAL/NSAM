@@ -6,7 +6,7 @@ celery_app = Celery(
     "nsam",
     broker=settings.celery_broker_url,
     backend=settings.celery_result_backend,
-    include=[],
+    include=["app.tasks.scan_tasks"],
 )
 
 celery_app.conf.update(
@@ -21,3 +21,10 @@ celery_app.conf.update(
     broker_connection_retry_on_startup=True,
     result_expires=60 * 60 * 24,
 )
+
+celery_app.conf.beat_schedule = {
+    "check-pending-scans-every-minute": {
+        "task": "app.tasks.scan_tasks.check_pending_scans",
+        "schedule": 60.0,
+    },
+}

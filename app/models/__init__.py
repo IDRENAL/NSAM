@@ -1,4 +1,5 @@
 from app.models.base import Base, TimestampMixin
+from app.models.change_event import ChangeEvent, ChangeEventType
 from app.models.host import Host, HostStatus
 from app.models.host_port import HostPort
 from app.models.network import Network
@@ -8,6 +9,8 @@ from app.models.user import User
 
 __all__ = [
     "Base",
+    "ChangeEvent",
+    "ChangeEventType",
     "Host",
     "HostPort",
     "HostStatus",

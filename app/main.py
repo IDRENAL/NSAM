@@ -1,7 +1,9 @@
 from fastapi import FastAPI
 
 from app.api.auth import router as auth_router
+from app.api.changes import router as changes_router
 from app.api.networks import router as networks_router
+from app.api.scans import router as scans_router
 from app.utils.logger import logger  # noqa: F401  initialise loguru
 
 app = FastAPI(
@@ -12,6 +14,8 @@ app = FastAPI(
 
 app.include_router(auth_router)
 app.include_router(networks_router)
+app.include_router(scans_router)
+app.include_router(changes_router)
 
 
 @app.get("/health", tags=["system"])

@@ -50,8 +50,18 @@ class Host(Base, TimestampMixin):
         back_populates="host",
         cascade="all, delete-orphan",
     )
+    change_events: Mapped[list["ChangeEvent"]] = relationship(
+        back_populates="host",
+        cascade="all, delete-orphan",
+    )
 
     __table_args__ = (
         Index("ix_hosts_network_id_status", "network_id", "status"),
         Index("ix_hosts_mac_address", "mac_address"),
+        Index(
+            "uq_hosts_network_id_ip_address",
+            "network_id",
+            "ip_address",
+            unique=True,
+        ),
     )
