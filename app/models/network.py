@@ -1,10 +1,13 @@
 from datetime import datetime
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String
-from sqlalchemy.dialects.postgresql import CIDR
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, text
+from sqlalchemy.dialects.postgresql import ARRAY, CIDR
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, TimestampMixin
+from app.models.change_event import ChangeEventType
+
+DEFAULT_NOTIFY_ON_TYPES: tuple[str, ...] = tuple(t.value for t in ChangeEventType)
 
 
 class Network(Base, TimestampMixin):
@@ -23,6 +26,22 @@ class Network(Base, TimestampMixin):
     last_scanned_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True),
         nullable=True,
+    )
+    notify_on_types: Mapped[list[str]] = mapped_column(
+        ARRAY(String(32)),
+        nullable=False,
+        default=list(DEFAULT_NOTIFY_ON_TYPES),
+        server_default=text(
+            "ARRAY["
+            + ",".join(f"'{v}'" for v in DEFAULT_NOTIFY_ON_TYPES)
+            + "]::varchar[]"
+        ),
+    )
+    alert_email_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true")
+    )
+    alert_telegram_enabled: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false")
     )
 
     user: Mapped["User"] = relationship(back_populates="networks")

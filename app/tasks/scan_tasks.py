@@ -18,7 +18,7 @@ from app.models import (
     ScanJobStatus,
     ScanResult,
 )
-from app.redis_client import redis_client
+from app.redis_client import pool as redis_pool, redis_client
 from app.services.diff import HostSnapshot, diff_scans
 from app.services.scanner import ScannedHost, scan_target
 from app.tasks.celery_app import celery_app
@@ -54,9 +54,9 @@ async def _run_and_dispose(coro):
         return await coro
     finally:
         try:
-            await redis_client.aclose()
+            await redis_pool.disconnect(inuse_connections=True)
         except Exception as exc:
-            logger.warning("redis aclose failed: {}", exc)
+            logger.warning("redis pool disconnect failed: {}", exc)
         await engine.dispose()
 
 
@@ -234,6 +234,7 @@ async def _persist_scan_results(
         network.last_scanned_at = datetime.now(timezone.utc)
 
         await session.commit()
+        event_ids = [e.id for e in events]
 
     logger.info(
         "scan persisted: scan_job_id={} hosts={} change_events={}",
@@ -241,6 +242,11 @@ async def _persist_scan_results(
         len(scanned_hosts),
         len(events),
     )
+
+    if event_ids:
+        from app.tasks.alert_tasks import send_alerts_task
+
+        send_alerts_task.delay(network_id, event_ids)
 
 
 async def _load_prev_snapshots(
