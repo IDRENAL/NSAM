@@ -1,10 +1,12 @@
 import jwt
-from fastapi import APIRouter, HTTPException, status
+from fastapi import APIRouter, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app.api.deps import DbSession
+from app.config import settings
 from app.models import User
+from app.rate_limit import limiter
 from app.schemas.auth import (
     Token,
     TokenRefreshRequest,
@@ -31,7 +33,8 @@ def _issue_tokens(user_id: int) -> Token:
 
 
 @router.post("/register", response_model=UserOut, status_code=status.HTTP_201_CREATED)
-async def register(payload: UserCreate, db: DbSession) -> User:
+@limiter.limit(settings.rate_limit_register)
+async def register(request: Request, payload: UserCreate, db: DbSession) -> User:
     user = User(
         email=payload.email,
         hashed_password=hash_password(payload.password),
@@ -50,7 +53,8 @@ async def register(payload: UserCreate, db: DbSession) -> User:
 
 
 @router.post("/login", response_model=Token)
-async def login(payload: UserLogin, db: DbSession) -> Token:
+@limiter.limit(settings.rate_limit_login)
+async def login(request: Request, payload: UserLogin, db: DbSession) -> Token:
     user = await db.scalar(select(User).where(User.email == payload.email))
     if user is None or not verify_password(payload.password, user.hashed_password):
         raise HTTPException(

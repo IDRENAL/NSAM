@@ -19,6 +19,7 @@ def _swap_db(url: str, db: str) -> str:
 
 
 os.environ["DATABASE_URL"] = _swap_db(_ORIG_DATABASE_URL, _TEST_DB_NAME)
+os.environ.setdefault("RATE_LIMIT_ENABLED", "false")
 
 from app.database import engine  # noqa: E402
 from app.main import app  # noqa: E402

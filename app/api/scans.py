@@ -1,10 +1,12 @@
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Path, status
+from fastapi import APIRouter, HTTPException, Path, Request, status
 from sqlalchemy import select
 
 from app.api.deps import CurrentUser, DbSession
+from app.config import settings
 from app.models import Network, ScanJob, ScanJobStatus
+from app.rate_limit import limiter
 from app.schemas.scan import ScanJobOut
 from app.tasks.scan_tasks import ACTIVE_SCAN_STATUSES, scan_network_task
 
@@ -16,7 +18,9 @@ router = APIRouter(prefix="/scans", tags=["scans"])
     response_model=ScanJobOut,
     status_code=status.HTTP_202_ACCEPTED,
 )
+@limiter.limit(settings.rate_limit_scans)
 async def start_scan(
+    request: Request,
     network_id: Annotated[int, Path(ge=1)],
     user: CurrentUser,
     db: DbSession,

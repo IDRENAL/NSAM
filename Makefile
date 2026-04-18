@@ -1,19 +1,44 @@
-.PHONY: up down logs migrate test shell
+COMPOSE := docker compose
+COMPOSE_DEV := docker compose -f docker-compose.yml -f docker-compose.dev.yml
+
+.PHONY: up dev down stop logs build rebuild migrate revision test shell psql redis-cli
 
 up:
-	docker compose up -d
+	$(COMPOSE) up -d
+
+dev:
+	$(COMPOSE_DEV) up -d
 
 down:
-	docker compose down
+	$(COMPOSE) down
+
+stop:
+	$(COMPOSE) stop
 
 logs:
-	docker compose logs -f
+	$(COMPOSE) logs -f
+
+build:
+	$(COMPOSE) build
+
+rebuild:
+	$(COMPOSE) build --no-cache
 
 migrate:
-	docker compose exec app alembic upgrade head
+	$(COMPOSE) exec app alembic upgrade head
+
+revision:
+	@test -n "$(m)" || (echo "Usage: make revision m='message'" && exit 1)
+	$(COMPOSE) exec app alembic revision --autogenerate -m "$(m)"
 
 test:
-	docker compose exec app pytest
+	$(COMPOSE_DEV) exec app pytest
 
 shell:
-	docker compose exec app /bin/bash
+	$(COMPOSE) exec app /bin/bash
+
+psql:
+	$(COMPOSE) exec db psql -U $${POSTGRES_USER:-nsam} -d $${POSTGRES_DB:-nsam}
+
+redis-cli:
+	$(COMPOSE) exec redis redis-cli

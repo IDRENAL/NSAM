@@ -34,5 +34,13 @@ class Settings(BaseSettings):
     alert_rate_limit_per_hour: int = Field(30, alias="ALERT_RATE_LIMIT_PER_HOUR")
     alert_dedup_ttl_sec: int = Field(86400, alias="ALERT_DEDUP_TTL_SEC")
 
+    rate_limit_enabled: bool = Field(True, alias="RATE_LIMIT_ENABLED")
+    rate_limit_storage_uri: str | None = Field(
+        None, alias="RATE_LIMIT_STORAGE_URI"
+    )
+    rate_limit_login: str = Field("10/minute", alias="RATE_LIMIT_LOGIN")
+    rate_limit_register: str = Field("5/hour", alias="RATE_LIMIT_REGISTER")
+    rate_limit_scans: str = Field("10/minute", alias="RATE_LIMIT_SCANS")
+
 
 settings = Settings()

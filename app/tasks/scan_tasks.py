@@ -236,6 +236,11 @@ async def _persist_scan_results(
         await session.commit()
         event_ids = [e.id for e in events]
 
+    try:
+        await redis_client.delete(f"dashboard:{network_id}")
+    except Exception as exc:
+        logger.warning("dashboard cache invalidation failed: {}", exc)
+
     logger.info(
         "scan persisted: scan_job_id={} hosts={} change_events={}",
         scan_job_id,
