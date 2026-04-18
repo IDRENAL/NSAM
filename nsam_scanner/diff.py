@@ -3,18 +3,34 @@ from __future__ import annotations
 import json
 from collections.abc import Iterable
 from dataclasses import dataclass
+from enum import StrEnum
 from typing import Any
 
-from app.models import ChangeEvent, ChangeEventType
+
+class ChangeEventType(StrEnum):
+    HOST_APPEARED = "HOST_APPEARED"
+    HOST_DISAPPEARED = "HOST_DISAPPEARED"
+    PORT_OPENED = "PORT_OPENED"
+    PORT_CLOSED = "PORT_CLOSED"
+    OS_CHANGED = "OS_CHANGED"
+
+
+@dataclass
+class ChangeEvent:
+    network_id: int
+    host_id: int
+    event_type: ChangeEventType
+    old_value: str | None = None
+    new_value: str | None = None
 
 
 @dataclass(frozen=True)
 class HostSnapshot:
     """Pure-data snapshot of a host's state used for diffing.
 
-    `ports` follows the shape produced by the scanner / stored in
-    `ScanResult.ports_snapshot`: a list of dicts with at least
-    `port`, `protocol`, `state` (and optionally `service`, `version`).
+    `ports` is a list of dicts shaped like nmap parser output: each entry
+    has at least `port`, `protocol`, `state` (and optionally `service`,
+    `version`). Only ports with `state == "open"` participate in the diff.
     """
 
     host_id: int
@@ -33,15 +49,13 @@ def diff_scans(
 
     events: list[ChangeEvent] = []
 
-    for host_id, curr in curr_by_host.items():
+    for host_id in curr_by_host:
         if host_id not in prev_by_host:
             events.append(
                 ChangeEvent(
                     network_id=network_id,
                     host_id=host_id,
                     event_type=ChangeEventType.HOST_APPEARED,
-                    old_value=None,
-                    new_value=None,
                 )
             )
 
@@ -52,8 +66,6 @@ def diff_scans(
                     network_id=network_id,
                     host_id=host_id,
                     event_type=ChangeEventType.HOST_DISAPPEARED,
-                    old_value=None,
-                    new_value=None,
                 )
             )
 
@@ -95,7 +107,6 @@ def _diff_ports(
                 network_id=network_id,
                 host_id=host_id,
                 event_type=ChangeEventType.PORT_OPENED,
-                old_value=None,
                 new_value=_serialize_port(port),
             )
         )
@@ -109,7 +120,6 @@ def _diff_ports(
                 host_id=host_id,
                 event_type=ChangeEventType.PORT_CLOSED,
                 old_value=_serialize_port(port),
-                new_value=None,
             )
         )
 

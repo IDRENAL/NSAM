@@ -1,12 +1,13 @@
 from __future__ import annotations
 
+import logging
 import shutil
 import subprocess
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from typing import Any
 
-from app.utils.logger import logger
+logger = logging.getLogger(__name__)
 
 NMAP_BINARY = "nmap"
 DEFAULT_TIMEOUT_SEC = 600
@@ -81,7 +82,7 @@ def run_nmap_scan(
 ) -> str:
     """Run nmap against `target` and return XML output as a string."""
     cmd = _build_command(target, extra_args, privileged)
-    logger.info("Running nmap: {}", " ".join(cmd))
+    logger.info("Running nmap: %s", " ".join(cmd))
     try:
         completed = subprocess.run(
             cmd,
@@ -227,5 +228,5 @@ def scan_target(
         timeout=timeout,
     )
     hosts = parse_nmap_xml(xml_text)
-    logger.info("nmap scan finished: target={} hosts_found={}", target, len(hosts))
+    logger.info("nmap scan finished: target=%s hosts_found=%d", target, len(hosts))
     return hosts

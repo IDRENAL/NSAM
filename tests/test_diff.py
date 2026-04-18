@@ -3,8 +3,7 @@ from __future__ import annotations
 import json
 from typing import Any
 
-from app.models import ChangeEvent, ChangeEventType
-from app.services.diff import HostSnapshot, diff_scans
+from nsam_scanner import ChangeEvent, ChangeEventType, HostSnapshot, diff_scans
 
 NETWORK_ID = 42
 
@@ -69,7 +68,6 @@ def test_new_host_among_existing_emits_only_host_appeared() -> None:
     curr = [_snap(1), _snap(2, ports=[_port(22), _port(80)])]
     events = diff_scans(prev, curr, network_id=NETWORK_ID)
 
-    # New host should yield a single HOST_APPEARED, not per-port PORT_OPENED noise.
     assert len(events) == 1
     assert events[0].event_type == ChangeEventType.HOST_APPEARED
     assert events[0].host_id == 2
@@ -204,7 +202,7 @@ def test_network_id_propagates_to_every_event() -> None:
     curr = [_snap(1, os_info="B", ports=[_port(22), _port(80)]), _snap(2)]
     events = diff_scans(prev, curr, network_id=NETWORK_ID)
 
-    assert len(events) >= 3  # HOST_APPEARED + PORT_OPENED + OS_CHANGED
+    assert len(events) >= 3
     assert all(e.network_id == NETWORK_ID for e in events)
 
 
