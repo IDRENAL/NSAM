@@ -1,7 +1,9 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from datetime import datetime, timedelta, timezone
+from typing import Any
 
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert as pg_insert
@@ -16,11 +18,23 @@ from app.models import (
     ScanJobStatus,
     ScanResult,
 )
+from app.redis_client import redis_client
 from app.services.diff import HostSnapshot, diff_scans
 from app.services.scanner import ScannedHost, scan_target
 from app.tasks.celery_app import celery_app
 from app.utils.logger import logger
 from app.utils.mac_vendor import lookup_vendor
+
+
+def scan_channel(job_id: int) -> str:
+    return f"scan:{job_id}"
+
+
+async def _publish(job_id: int, payload: dict[str, Any]) -> None:
+    try:
+        await redis_client.publish(scan_channel(job_id), json.dumps(payload))
+    except Exception as exc:
+        logger.warning("redis publish failed for job {}: {}", job_id, exc)
 
 ACTIVE_SCAN_STATUSES: tuple[ScanJobStatus, ...] = (
     ScanJobStatus.PENDING,
@@ -29,16 +43,20 @@ ACTIVE_SCAN_STATUSES: tuple[ScanJobStatus, ...] = (
 
 
 async def _run_and_dispose(coro):
-    """Run coro then dispose the engine so pooled connections don't leak across loops.
+    """Run coro then dispose async connection pools so they don't leak across loops.
 
-    Each Celery invocation starts a fresh event loop via asyncio.run(). The module-level
-    async engine caches asyncpg connections tied to whatever loop first used them — if
-    we reuse those connections from a new loop we hit "Future attached to a different loop".
-    Disposing at the end closes all pooled connections cleanly.
+    Each Celery invocation starts a fresh event loop via asyncio.run(). Module-level
+    async clients (SQLAlchemy engine, redis.asyncio) cache connections tied to whatever
+    loop first used them — if we reuse those from a new loop we hit
+    "Future attached to a different loop". Closing them here resets both pools cleanly.
     """
     try:
         return await coro
     finally:
+        try:
+            await redis_client.aclose()
+        except Exception as exc:
+            logger.warning("redis aclose failed: {}", exc)
         await engine.dispose()
 
 
@@ -107,6 +125,10 @@ async def _check_pending_scans() -> dict:
 
 async def _run_scan_network(scan_job_id: int) -> dict:
     network_id = await _start_scan_job(scan_job_id)
+    await _publish(
+        scan_job_id,
+        {"event": "started", "job_id": scan_job_id, "network_id": network_id},
+    )
 
     try:
         subnet = await _load_network_subnet(network_id)
@@ -120,8 +142,20 @@ async def _run_scan_network(scan_job_id: int) -> dict:
             network_id,
         )
         await _mark_scan_job_failed(scan_job_id, str(exc))
+        await _publish(
+            scan_job_id,
+            {"event": "failed", "job_id": scan_job_id, "error": str(exc)},
+        )
         raise
 
+    await _publish(
+        scan_job_id,
+        {
+            "event": "done",
+            "job_id": scan_job_id,
+            "hosts_found": len(scanned_hosts),
+        },
+    )
     return {"scan_job_id": scan_job_id, "hosts_found": len(scanned_hosts)}
 
 
@@ -165,6 +199,22 @@ async def _persist_scan_results(
             )
             curr_snapshots.append(
                 HostSnapshot(host_id=host_id, os_info=scanned.os_info, ports=ports)
+            )
+            await _publish(
+                scan_job_id,
+                {
+                    "event": "host_found",
+                    "job_id": scan_job_id,
+                    "host": {
+                        "host_id": host_id,
+                        "ip": scanned.ip_address,
+                        "mac": scanned.mac_address,
+                        "hostname": scanned.hostname,
+                        "os_info": scanned.os_info,
+                        "vendor": scanned.vendor,
+                        "ports": ports,
+                    },
+                },
             )
 
         events = diff_scans(

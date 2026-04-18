@@ -17,6 +17,7 @@ dependencies = [
     "celery[redis]>=5.4",
     "flower>=2.0",
     "httpx>=0.27",
+    "celery-types>=0.26.0",
 ]
 
 [dependency-groups]
